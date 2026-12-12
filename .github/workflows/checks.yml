@@ -1,7 +1,7 @@
-name: FurniTrack checks
+name: FurniTrack transaction verification
 on:
   push:
-    branches: [main]
+    branches: [verify-showroom-transactions]
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,4 +39,38 @@ jobs:
           php -S 127.0.0.1:8080 -t public "$PWD/api/index.php" > "$RUNNER_TEMP/server.log" 2>&1 &
           trap 'kill $!' EXIT
           curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:8080/owner/includes/layout.css -o /dev/null
+          cat >> tests/smoke.py <<'PYTHON'
+          import json
+          from decimal import Decimal
+          
+          def scalar(sql):
+              return subprocess.check_output(['psql','-XAtc',sql],text=True).strip()
+          
+          owner = Browser()
+          owner.submit('/login.php', username='owner', password=pw)
+          owner.submit('/owner/products.php', action='create_product', name='Test chair', purchase_price='20.00', selling_price='100.00', quantity='3', low_stock_limit='1')
+          pid = int(scalar("SELECT id FROM furnitrack.products WHERE name='Test chair'"))
+          customer=json.loads(owner.submit('/owner/billing.php',action='add_customer',name='Test buyer',phone='',address=''))
+          assert customer['success'] and customer['id']>0, customer
+          cid=customer['id']
+          owner.submit('/owner/purchases.php',action='add_supplier',supplier_name='Test supplier',supplier_phone='',supplier_address='')
+          sid=int(scalar("SELECT id FROM furnitrack.suppliers WHERE name='Test supplier'"))
+          owner.submit('/owner/purchases.php', action='save_purchase',supplier_id=sid,purchase_date='2026-12-13',**{'product_id[]':pid,'quantity[]':2,'purchase_price[]':'20.00'})
+          assert Decimal(scalar('SELECT quantity FROM furnitrack.products'))==5
+          owner.submit('/owner/billing.php',customer_id=cid,discount='10.00',received='20.00',payment_mode='cash',**{'product_id[]':pid,'quantity[]':2})
+          assert owner.path=='/owner/bill_details.php', owner.path
+          bid=int(scalar('SELECT id FROM furnitrack.bills'))
+          assert Decimal(scalar('SELECT balance FROM furnitrack.bills'))==170
+          token=re.search(r'name="csrf_token"\s+value="([^"]+)"',owner.html).group(1)
+          owner.visit('/owner/collect_payment.php',{'bill_id':bid,'amount':'170.00','payment_mode':'upi','csrf_token':token})
+          assert scalar('SELECT status FROM furnitrack.bills')=='settled'
+          assert Decimal(scalar('SELECT sum(amount) FROM furnitrack.payments'))==190
+          staff=Browser()
+          staff.submit('/login.php',username='staff',password=pw)
+          staff.submit('/staff/billing.php',action='create_bill',customer_id=cid,initial_payment='100.00',payment_mode='cash',**{'product_id[]':pid,'quantity[]':1})
+          assert staff.path=='/staff/bill_details.php',staff.path
+          assert Decimal(scalar('SELECT quantity FROM furnitrack.products'))==2
+          assert scalar('SELECT count(*) FROM furnitrack.bills')=='2'
+          print("Owner and staff invoicing, purchases, stock deduction and payment reconciliation passed.")
+          PYTHON
           python3 tests/smoke.py || { tail -60 "$RUNNER_TEMP/server.log"; exit 1; }
