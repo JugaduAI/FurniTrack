@@ -1,0 +1,9 @@
+.env*
+.vercel/
+*.log
+vendor/
+node_modules/
+.DS_Store
+*.bak
+*.sql.gz
+*.dump
