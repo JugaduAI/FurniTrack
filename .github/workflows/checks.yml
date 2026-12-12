@@ -36,6 +36,7 @@ jobs:
       - name: Check sign-in and protected pages in a disposable database
         run: |
           php -m | grep -i pdo_pgsql
+          export PRINT_AGENT_KEY="$(openssl rand -hex 32)"
           php -S 127.0.0.1:8080 -t public "$PWD/api/index.php" > "$RUNNER_TEMP/server.log" 2>&1 &
           trap 'kill $!' EXIT
           curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:8080/owner/includes/layout.css -o /dev/null
@@ -72,5 +73,45 @@ jobs:
           assert Decimal(scalar('SELECT quantity FROM furnitrack.products'))==2
           assert scalar('SELECT count(*) FROM furnitrack.bills')=='2'
           print("Owner and staff invoicing, purchases, stock deduction and payment reconciliation passed.")
+          def change(sql):
+              subprocess.run(['psql','-Xq','-v','ON_ERROR_STOP=1','-c',sql], check=True)
+          
+          change("INSERT INTO furnitrack.settings(setting_key,setting_value) VALUES ('gst_enabled','1'),('gst_rate','18') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value")
+          totals={}
+          for label, actor in [('owner',owner),('staff',staff)]:
+              fields={'customer_id':cid,'product_id[]':pid,'quantity[]':1,'discount':'0','payment_mode':'cash'}
+              if label=='staff': fields['action']='create_bill'
+              actor.submit('/'+label+'/billing.php',**fields)
+              assert actor.path=='/'+label+'/bill_details.php', (label,actor.path)
+              totals[label]=Decimal(scalar("SELECT settlement_amount FROM furnitrack.bills ORDER BY id DESC LIMIT 1"))
+          print("GST case: item INR 100, rate 18%, owner total",totals['owner'],"staff total",totals['staff'],flush=True)
+          
+          prior=int(scalar("SELECT count(*) FROM furnitrack.bills"))
+          owner.submit('/owner/billing.php',customer_id=cid,**{'product_id[]':pid,'quantity[]':1})
+          assert int(scalar("SELECT count(*) FROM furnitrack.bills"))==prior
+          assert Decimal(scalar("SELECT quantity FROM furnitrack.products"))==0
+          staff.visit('/owner/dashboard.php',expected=403)
+          print("Oversell prevention and staff access restriction passed.", flush=True)
+          
+          def call_print(path,payload):
+              req=urllib.request.Request(base+'/print_queue/'+path,data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+              return json.loads(owner.client.open(req,timeout=12).read())
+          
+          page=owner.visit('/owner/bill_details.php?id='+str(bid))
+          csrf_match=re.search(r'name="csrf_token"\s+value="([^"]+)"',page)
+          if not csrf_match:
+              csrf_match=re.search(r'const\s+csrfToken\s*=\s*["\']([^"\']+)', page)
+          if not csrf_match:
+              page=owner.visit('/owner/products.php')
+              csrf_match=re.search(r'name="csrf_token"\s+value="([^"]+)"',page)
+          job=call_print('enqueue.php',dict(bill_id=bid,csrf_token=csrf_match.group(1),paper_width='80mm'))
+          assert job['success'],job['message']
+          claimed=call_print('poll.php',dict(agent_key=os.environ['PRINT_AGENT_KEY']))
+          assert claimed['success'] and claimed['job']['queue_id']==job['queue_id']
+          done=call_print('complete.php',dict(agent_key=os.environ['PRINT_AGENT_KEY'],queue_id=job['queue_id'],claim_token=claimed['job']['claim_token'],status='printed'))
+          assert done['success']
+          assert scalar("SELECT status FROM furnitrack.print_queue")=='printed'
+          print("Queue, claim and print acknowledgement passed with a simulated printer.", flush=True)
+          assert totals['owner']==totals['staff']==Decimal('118'),totals
           PYTHON
           python3 tests/smoke.py || { tail -60 "$RUNNER_TEMP/server.log"; exit 1; }
