@@ -1,23 +1,42 @@
-name: Import FurniTrack
+name: FurniTrack checks
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/checks.yml']
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  unpack:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: furnitrack_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d furnitrack_test"
+          --health-interval 3s --health-timeout 5s --health-retries 10
+    env:
+      PGUSER: test
+      PGPASSWORD: test
+      PGDATABASE: furnitrack_test
+      PGHOST: 127.0.0.1
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/furnitrack_test
     steps:
-      - uses: actions/checkout@v4
-      - name: Verify and unpack the initial project
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check PHP syntax
+        run: find api app -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Check sign-in and protected pages in a disposable database
         run: |
-          test ! -e app
-          base64 -d FurniTrack.tar.xz.b64 > "$RUNNER_TEMP/app.tar.xz"
-          echo '4058c5e10710b0dc4f64dc81a27dd10f4b510f8efd27c7468db20fc2eb434362  '"$RUNNER_TEMP/app.tar.xz" | sha256sum -c -
-          tar --no-same-owner -xJf "$RUNNER_TEMP/app.tar.xz"
-          git rm FurniTrack.tar.xz.b64
-          git add .gitignore .vercelignore api app tests public README.md vercel.json package.json
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Import FurniTrack with Vercel routing and Supabase support"
-          git push origin HEAD:main
+          php -m | grep -i pdo_pgsql
+          php -S 127.0.0.1:8080 -t public "$PWD/api/index.php" > "$RUNNER_TEMP/server.log" 2>&1 &
+          trap 'kill $!' EXIT
+          curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:8080/login.php -o /dev/null
+          python3 tests/smoke.py || { tail -60 "$RUNNER_TEMP/server.log"; exit 1; }
