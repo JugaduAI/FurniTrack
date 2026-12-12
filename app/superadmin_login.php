@@ -1,4 +1,23 @@
 <?php
+
+// SESSION CONFIGURATION
+if (session_status() === PHP_SESSION_NONE) {
+    $isSecure = (
+        isset($_SERVER["HTTPS"]) &&
+        $_SERVER["HTTPS"] !== "off"
+    );
+
+    session_set_cookie_params([
+        "lifetime" => 0,
+        "path" => "/",
+        "secure" => $isSecure,
+        "httponly" => true,
+        "samesite" => "Lax"
+    ]);
+
+    session_start();
+}
+
 require_once "config/database.php";
 
 // ALREADY LOGGED IN CHECK
@@ -12,12 +31,12 @@ if (empty($_SESSION["super_admin_csrf"])) {
     $_SESSION["super_admin_csrf"] = bin2hex(random_bytes(32));
 }
 
-$message = $dbReady ? "" : "Sign-in is unavailable until the database is connected.";
+$message = "";
 $maxAttempts = 5;
 $lockMinutes = 15;
 
 // LOGIN PROCESS
-if ($dbReady && $_SERVER["REQUEST_METHOD"] === "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $username = trim($_POST["username"] ?? "");
     $password = $_POST["password"] ?? "";
@@ -193,8 +212,7 @@ button:hover{background:#d4b47c}
 
     <?php endif; ?>
 
-    <?php if ($dbReady): ?>
-        <form method="POST" autocomplete="off">
+    <form method="POST" autocomplete="off">
 
         <input
             type="hidden"
@@ -224,7 +242,6 @@ button:hover{background:#d4b47c}
         </button>
 
     </form>
-        <?php endif; ?>
 
     <div class="footer">
         Powered by FurniTrack

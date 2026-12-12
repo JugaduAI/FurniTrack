@@ -33,6 +33,8 @@ class Browser:
         assert match, path
         return self.visit(path, dict(csrf_token=match.group(1), **values))
 
+schema = open('app/database/schema.sql', encoding='utf-8').read()
+subprocess.run(['psql','-X','-v','ON_ERROR_STOP=1'],input='BEGIN;\n'+schema+'\nCOMMIT;', text=True, check=True)
 admin = Browser()
 assert 'FurniTrack' in admin.visit('/')
 assert admin.path == '/login.php' and 'Sign-in is unavailable' not in admin.html
@@ -40,11 +42,11 @@ admin.visit('/owner/dashboard.php')
 assert admin.path == '/login.php'
 for path in ['/app/login.php','/config/database.php','/app/database/schema.sql','/reset_super_admin.php']:
     admin.visit(path,expected=404)
-code = subprocess.check_output(['psql','-Atc','select code from furnitrack.initial_setup'], text=True).strip()
+admin.visit('/setup.php', expected=404)
 pw = secrets.token_urlsafe(22)
-admin.submit('/setup.php', code=code, name='Test Admin', username='admin', password=pw, confirm=pw)
-assert admin.path == '/superadmin_login.php'
-admin.visit('/setup.php',expected=404)
+hashed = subprocess.check_output(['php', '-r', 'echo password_hash(stream_get_contents(STDIN), PASSWORD_DEFAULT);'], input=pw, text=True)
+subprocess.run(['psql', '-X', '-v', 'ON_ERROR_STOP=1', '-v', 'hashed=' + hashed],
+               input="INSERT INTO furnitrack.super_admins (name,username,password) VALUES ('Test Admin','admin',:'hashed');", text=True, check=True)
 admin.submit('/superadmin_login.php', username='admin',password=pw)
 assert admin.path == '/superadmin/dashboard.php'
 for role in ('owner','staff'):
@@ -63,4 +65,4 @@ for role in ('owner','staff'):
     user.visit('/logout.php')
     user.visit(f'/{role}/dashboard.php')
     assert user.path == '/login.php'
-print("Setup, routing, account creation, role dashboards and logout passed.")
+print("Routing, account creation, role dashboards and logout passed.")

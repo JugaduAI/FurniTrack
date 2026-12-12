@@ -197,7 +197,3 @@ CREATE TABLE web_sessions (
     id text PRIMARY KEY, payload text NOT NULL, expires_at timestamptz NOT NULL
 );
 CREATE INDEX session_expiry ON web_sessions (expires_at);
-
--- Only the database administrator can retrieve this one-time activation code.
-CREATE TABLE initial_setup (code text PRIMARY KEY);
-INSERT INTO initial_setup VALUES (replace(gen_random_uuid()::text, '-', ''));

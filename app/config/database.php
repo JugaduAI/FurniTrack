@@ -1,7 +1,6 @@
 <?php
 date_default_timezone_set('Asia/Kolkata');
 $dbUrl = getenv('POSTGRES_URL') ?: getenv('DATABASE_URL') ?: getenv('POSTGRES_URL_NON_POOLING');
-$dbReady = false;
 $conn = null;
 
 function connectFurniTrack(string $url): PDO
@@ -27,24 +26,14 @@ function connectFurniTrack(string $url): PDO
          PDO::ATTR_EMULATE_PREPARES => true, PDO::ATTR_PERSISTENT => false]
     );
     $pdo->exec("SET TIME ZONE 'Asia/Kolkata'; SET search_path = furnitrack, pg_catalog");
-    if (!$pdo->query("SELECT to_regnamespace('furnitrack')")->fetchColumn()) {
-        $pdo->beginTransaction();
-        $pdo->exec('SELECT pg_advisory_xact_lock(501721337)');
-        if (!$pdo->query("SELECT to_regnamespace('furnitrack')")->fetchColumn()) {
-            $pdo->exec(file_get_contents(__DIR__ . '/../database/schema.sql'));
-        }
-        $pdo->commit();
-    }
-    $pdo->query('SELECT 1 FROM web_sessions LIMIT 0');
     return $pdo;
 }
 
-if ($dbUrl) {
-    try {
-        $conn = connectFurniTrack($dbUrl);
-        $dbReady = true;
-    } catch (Throwable $exception) {
-        error_log('FurniTrack database initialization failed. Code ' . $exception->getCode());
-    }
+try {
+    $conn = connectFurniTrack($dbUrl ?: '');
+} catch (Throwable $exception) {
+    error_log('FurniTrack database connection failed. Code ' . $exception->getCode());
+    http_response_code(503);
+    exit('Database connection failed. Please try again later.');
 }
-unset($dbUrl, $exception);
+unset($dbUrl);

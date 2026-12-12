@@ -1,5 +1,5 @@
 <?php
-// IDs are hashed before storage. Authenticated sessions expire after two idle hours.
+// Match the PHP session lifetime configured for this deployment.
 final class DatabaseSessions implements SessionHandlerInterface, SessionUpdateTimestampHandlerInterface
 {
     public function __construct(private PDO $db) {}
@@ -26,15 +26,16 @@ final class DatabaseSessions implements SessionHandlerInterface, SessionUpdateTi
 
     public function write(string $id, string $data): bool
     {
-        $this->run("INSERT INTO web_sessions (id, payload, expires_at) VALUES (?, ?, now() + interval '2 hours')
+        $this->run("INSERT INTO web_sessions (id, payload, expires_at) VALUES (?, ?, now() + make_interval(secs => CAST(? AS integer)))
             ON CONFLICT (id) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at",
-            $id, [base64_encode($data)]);
+            $id, [base64_encode($data), (int)ini_get('session.gc_maxlifetime')]);
         return true;
     }
 
     public function updateTimestamp(string $id, string $data): bool
     {
-        $this->run("UPDATE web_sessions SET expires_at = now() + interval '2 hours' WHERE id=?", $id);
+        $stmt = $this->db->prepare("UPDATE web_sessions SET expires_at = now() + make_interval(secs => CAST(:ttl AS integer)) WHERE id=:id");
+        $stmt->execute(['ttl' => (int)ini_get('session.gc_maxlifetime'), 'id' => hash('sha256', $id)]);
         return true;
     }
 
@@ -49,7 +50,6 @@ final class DatabaseSessions implements SessionHandlerInterface, SessionUpdateTi
         return $this->db->exec('DELETE FROM web_sessions WHERE expires_at <= now()');
     }
 }
-session_name('FTSESSION');
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 ini_set('session.gc_probability', '1');

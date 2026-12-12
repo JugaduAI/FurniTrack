@@ -1,8 +1,31 @@
 <?php
+
+// ==========================================
+// SESSION SECURITY
+// ==========================================
+
+if (session_status() === PHP_SESSION_NONE) {
+
+    $isSecure = (
+        !empty($_SERVER["HTTPS"]) &&
+        $_SERVER["HTTPS"] !== "off"
+    );
+
+    session_set_cookie_params([
+        "lifetime" => 0,
+        "path" => "/",
+        "secure" => $isSecure,
+        "httponly" => true,
+        "samesite" => "Lax"
+    ]);
+
+    session_start();
+}
+
 require_once "config/database.php";
 require_once "includes/audit.php";
 
-$error = $dbReady ? "" : "Sign-in is unavailable until the database is connected.";
+$error = "";
 
 $maxAttempts = 5;
 $lockMinutes = 15;
@@ -25,7 +48,7 @@ if (empty($_SESSION["csrf_token"])) {
 // LOGIN PROCESS
 // ==========================================
 
-if ($dbReady && $_SERVER["REQUEST_METHOD"] === "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $username = trim($_POST["username"] ?? "");
     $password = $_POST["password"] ?? "";
@@ -707,7 +730,7 @@ body {
             <h2>Sign In</h2>
 
             <p>
-                <?= $dbReady ? "Enter your credentials to access your dashboard." : "This showroom is pending setup." ?>
+                Enter your credentials to access your dashboard.
             </p>
 
         </div>
@@ -721,7 +744,6 @@ body {
         <?php endif; ?>
 
         <form method="POST">
-            <fieldset style="border:0;min-width:0;padding:0;margin:0" <?= $dbReady ? "" : "disabled" ?>>
 
             <input
                 type="hidden"
@@ -779,7 +801,6 @@ body {
                 Sign In to Dashboard
             </button>
 
-            </fieldset>
         </form>
 
         <div class="security-note">

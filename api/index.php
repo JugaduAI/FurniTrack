@@ -22,23 +22,13 @@ if (in_array($path, ['/owner/includes/layout.css', '/staff/includes/layout.css']
     readfile($root . $path);
     exit;
 }
-if (!preg_match('~^/(?:index|login|logout|superadmin_login|setup|(?:owner|staff|superadmin|print_queue)/[a-z_]+)\.php$~D', $path)
+if (!preg_match('~^/(?:index|login|logout|superadmin_login|(?:owner|staff|superadmin|print_queue)/[a-z_]+)\.php$~D', $path)
     || !is_file($root . $path)) {
     http_response_code(404);
     exit('Page not found.');
 }
 require_once $root . '/config/database.php';
-if (!$dbReady) {
-    if ($path === '/index.php') {
-        header('Location: /login.php');
-        exit;
-    }
-    if (!in_array($path, ['/login.php','/superadmin_login.php'], true) || $_SERVER['REQUEST_METHOD'] === 'POST') {
-        http_response_code(503);
-        exit('FurniTrack is waiting for a database connection.');
-    }
-    $_SESSION = [];
-} elseif (!in_array($path, ['/print_queue/poll.php','/print_queue/complete.php'], true)) {
+if (!in_array($path, ['/print_queue/poll.php','/print_queue/complete.php'], true)) {
     require $root . '/config/session.php';
 }
 $_SERVER['PHP_SELF'] = $_SERVER['SCRIPT_NAME'] = $path;
