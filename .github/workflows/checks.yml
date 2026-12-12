@@ -1,0 +1,23 @@
+name: Import FurniTrack
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/checks.yml']
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and unpack the initial project
+        run: |
+          test ! -e app
+          base64 -d FurniTrack.tar.xz.b64 > "$RUNNER_TEMP/app.tar.xz"
+          echo '4058c5e10710b0dc4f64dc81a27dd10f4b510f8efd27c7468db20fc2eb434362  '"$RUNNER_TEMP/app.tar.xz" | sha256sum -c -
+          tar --no-same-owner -xJf "$RUNNER_TEMP/app.tar.xz"
+          git rm FurniTrack.tar.xz.b64
+          git add .gitignore .vercelignore api app tests public README.md vercel.json package.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Import FurniTrack with Vercel routing and Supabase support"
+          git push origin HEAD:main
