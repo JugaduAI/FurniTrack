@@ -1,0 +1,41 @@
+name: Public sign-in timing
+on:
+  push:
+    branches: [qa/public-signin-timing]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Measure the public sign-in form in fresh Chromium sessions
+        run: |
+          npm install --prefix "$RUNNER_TEMP/probe" playwright-core@1.55.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/probe/node_modules"
+          node <<'JS'
+          const {chromium}=require('playwright-core');
+          const {performance}=require('node:perf_hooks');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+            try {
+              const values=[];
+              for(let i=0;i<5;i++){
+                const context=await browser.newContext();
+                const page=await context.newPage();
+                const start=performance.now();
+                await page.goto('https://furnitrack-nine.vercel.app/',{waitUntil:'domcontentloaded'});
+                const shell=await page.locator('#workspace').count()>0;
+                const screen=shell?page.frameLocator('#workspace'):page;
+                await screen.locator('input[name=username]').waitFor({state:'visible'});
+                await screen.locator('input[name=username]').evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+                const ms=Math.round(performance.now()-start);
+                console.log('SIGNIN_SAMPLE',i+1,ms,'ms',shell?'single-path':'original');
+                values.push(ms);
+                await context.close();
+              }
+              console.log('SIGNIN_MEDIAN', values.sort((a,b)=>a-b)[2],'ms');
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          JS
