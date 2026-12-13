@@ -357,6 +357,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <title>FurniTrack | Sign In</title>
 
+<link rel="preconnect" href="https://images.unsplash.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
@@ -421,7 +422,7 @@ body {
             rgba(8,10,10,0.35),
             rgba(8,10,10,0.95)
         ),
-        url('https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?q=85&w=1200')
+        url('https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&q=70&w=1000')
         center/cover no-repeat;
 }
 
@@ -802,6 +803,7 @@ body {
             </button>
 
         </form>
+        <a href="/superadmin_login.php" style="display:block;text-align:center;color:inherit;margin-top:1rem">Super admin sign in</a>
 
         <div class="security-note">
             Secure access for authorized showroom users.

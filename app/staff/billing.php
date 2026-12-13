@@ -24,6 +24,9 @@ function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
 }
 
+require_once __DIR__ . '/../includes/bill_tax.php';
+[$gstEnabled, $gstRate, $gstin] = billTaxSettings($conn);
+
 /* Quick Add Customer AJAX */
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "add_customer") {
@@ -187,7 +190,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "creat
             $quantity = (float)$quantities[$index];
 
             $product = $items[$productId];
-            $subtotal = $product["selling_price"] * $quantity;
+            $subtotal = round($product["selling_price"] * $quantity, 2);
 
             $originalTotal += $subtotal;
         }
@@ -199,7 +202,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "creat
             throw new Exception("Discount cannot exceed bill amount.");
         }
 
-        $settlementAmount = round($originalTotal - $discount, 2);
+        if ($gstEnabled && $gstin !== "" && !preg_match('/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', $gstin)) {
+            throw new Exception("Invalid GSTIN in Settings.");
+        }
+        [$taxableAmount, $gstAmount, $settlementAmount] = billTaxTotals($originalTotal, $discount, $gstEnabled, $gstRate);
 
         if ($initialPayment > $settlementAmount) {
             throw new Exception("Payment cannot exceed final bill amount.");
@@ -233,9 +239,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "creat
                 balance,
                 status,
                 created_by,
-                bill_date
+                gst_enabled, gst_rate, taxable_amount, gst_amount, gstin_snapshot, bill_date
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
         ");
 
         $billStmt->execute([
@@ -247,7 +253,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "creat
             $totalReceived,
             $balance,
             $status,
-            $staffId
+            $staffId,
+            $gstEnabled ? 1 : 0, $gstEnabled ? $gstRate : 0, $taxableAmount, $gstAmount,
+            $gstEnabled && $gstin !== "" ? $gstin : null
         ]);
 
         $billId = (int)$conn->lastInsertId();
@@ -916,6 +924,9 @@ require_once __DIR__ . "/includes/layout.php";
                     <strong id="discountDisplay">₹0.00</strong>
                 </div>
 
+                <?php if ($gstEnabled): ?>
+                <div class="summary-row"><span>GST (<?= e($gstRate) ?>%)</span><strong id="billTax">₹0.00</strong></div>
+                <?php endif; ?>
                 <div class="summary-row final">
                     <span>Final Amount</span>
                     <strong id="finalAmount">₹0.00</strong>
@@ -1074,7 +1085,7 @@ function calculateBill() {
         }
 
         const price = Number(product.selling_price);
-        const subtotal = price * quantity;
+        const subtotal = Math.round((price * quantity + Number.EPSILON) * 100) / 100;
 
         total += subtotal;
 
@@ -1086,7 +1097,12 @@ function calculateBill() {
     const discount = Number(document.getElementById("discount").value) || 0;
     const received = Number(document.getElementById("initialPayment").value) || 0;
 
-    const finalAmount = Math.max(0, total - discount);
+    const taxable = Math.max(0, Math.round((total - discount + Number.EPSILON) * 100) / 100);
+    const rate = <?= json_encode($gstEnabled ? $gstRate : 0) ?>;
+    const gst = Math.round((taxable * rate / 100 + Number.EPSILON) * 100) / 100;
+    const finalAmount = Math.round((taxable + gst) * 100) / 100;
+    const taxRow = document.getElementById("billTax");
+    if (taxRow) taxRow.textContent = formatMoney(gst);
     const balance = Math.max(0, finalAmount - received);
 
     document.getElementById("originalTotal").textContent = formatMoney(total);

@@ -626,6 +626,11 @@ require_once __DIR__ . "/includes/layout.php";
                 <strong>₹<?= number_format((float)$bill["discount"], 2) ?></strong>
             </div>
 
+            <?php if ((int)$bill["gst_enabled"] === 1): ?>
+            <div class="summary-row"><span>Taxable amount</span><strong>₹<?= number_format($bill["taxable_amount"], 2) ?></strong></div>
+            <div class="summary-row"><span>GST (<?= e($bill["gst_rate"]) ?>%)</span><strong>₹<?= number_format($bill["gst_amount"], 2) ?></strong></div>
+            <?php if ($bill["gstin_snapshot"]): ?><div class="summary-row"><span>GSTIN</span><strong><?= e($bill["gstin_snapshot"]) ?></strong></div><?php endif; ?>
+            <?php endif; ?>
             <div class="summary-row final">
                 <span>Final Settlement</span>
                 <strong>₹<?= number_format((float)$bill["settlement_amount"], 2) ?></strong>

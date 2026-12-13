@@ -2,13 +2,15 @@ name: FurniTrack checks
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     services:
       postgres:
         image: postgres:16
@@ -31,11 +33,26 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/checkout@v6
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - name: Prepare Chromium browser checks
+        run: npm install --prefix "$RUNNER_TEMP/ft-browser" playwright-core@1.55.0 --no-audit --no-fund
       - name: Check PHP syntax
         run: find api app -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Check sign-in and protected pages in a disposable database
         run: |
           php -m | grep -i pdo_pgsql
+          export PRINT_AGENT_KEY="$(openssl rand -hex 32)"
+          export NODE_PATH="$RUNNER_TEMP/ft-browser/node_modules"
+          export FT_NAV_TEST="$PWD/tests/nav.cjs"
+          if [ -d baseline/api ]; then
+            php -S 127.0.0.1:8081 -t baseline/public "$PWD/baseline/api/index.php" > "$RUNNER_TEMP/baseline.log" 2>&1 &
+            export FT_BENCH_TEST="$PWD/tests/bench.cjs"
+          fi
           php -S 127.0.0.1:8080 -t public "$PWD/api/index.php" > "$RUNNER_TEMP/server.log" 2>&1 &
           trap 'kill $!' EXIT
           curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:8080/owner/includes/layout.css -o /dev/null

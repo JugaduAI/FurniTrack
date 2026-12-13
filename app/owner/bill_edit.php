@@ -1,5 +1,6 @@
 <?php
 require_once "../config/database.php";
+require_once __DIR__ . "/../includes/bill_tax.php";
 require_once "../includes/auth.php";
 require_once "../includes/audit.php";
 
@@ -231,11 +232,6 @@ try {
             throw new Exception("Discount cannot exceed bill amount.");
         }
 
-        $settlement_amount = round(
-            $original_total - $discount,
-            2
-        );
-
         $conn->beginTransaction();
 
         try {
@@ -253,6 +249,10 @@ try {
             if (!$locked_bill) {
                 throw new Exception("Bill not found.");
             }
+
+            [$taxable, $gst, $settlement_amount] = billTaxTotals(
+                $original_total, $discount, (int)$locked_bill['gst_enabled'] === 1, (float)$locked_bill['gst_rate']
+            );
 
             // Preserve all existing payment records.
             $payment_check = $conn->prepare("
@@ -451,6 +451,7 @@ try {
                     customer_id = ?,
                     original_total = ?,
                     discount = ?,
+                    taxable_amount = ?, gst_amount = ?,
                     settlement_amount = ?,
                     total_received = ?,
                     balance = ?,
@@ -463,7 +464,7 @@ try {
                 $customer_id,
                 $original_total,
                 $discount,
-                $settlement_amount,
+                $taxable, $gst, $settlement_amount,
                 $received,
                 $balance,
                 $status,
@@ -662,6 +663,9 @@ input:focus,select:focus{border-color:#c9a46a}
                    oninput="calculateTotal()" required>
         </div>
 
+        <?php if ((int)$bill['gst_enabled'] === 1): ?>
+        <div class="summary-row"><span>GST (<?= e($bill['gst_rate']) ?>%)</span><strong id="editTax">₹0.00</strong></div>
+        <?php endif; ?>
         <div class="summary-row final">
             <span>Final Settlement</span>
             <strong id="finalTotal">₹0.00</strong>
@@ -820,6 +824,12 @@ function removeProductRow(button) {
     calculateTotal();
 }
 
+const savedRate = <?= json_encode((int)$bill['gst_enabled'] === 1 ? (float)$bill['gst_rate'] : 0) ?>;
+function editedTotals(total, discount) {
+    const taxable = Math.max(0, Math.round((total - discount + Number.EPSILON) * 100));
+    const gst = Math.round((taxable * savedRate / 100) + Number.EPSILON);
+    return {gst: gst / 100, final: (taxable + gst) / 100};
+}
 function calculateTotal() {
 
     let total = 0;
@@ -842,7 +852,10 @@ function calculateTotal() {
         Number(document.getElementById("discount").value || 0)
     );
 
-    const finalTotal = Math.max(0, total - discount);
+    const totals = editedTotals(total, discount);
+    const finalTotal = totals.final;
+    const taxRow = document.getElementById("editTax");
+    if (taxRow) taxRow.textContent = formatMoney(totals.gst);
     const balance = Math.max(0, finalTotal - alreadyReceived);
 
     document.getElementById("originalTotal").textContent =
@@ -903,7 +916,7 @@ document.getElementById("editBillForm").addEventListener(
             !Number.isFinite(discount) ||
             discount < 0 ||
             discount > total ||
-            total - discount < alreadyReceived
+            editedTotals(total, discount).final < alreadyReceived
         ) {
             valid = false;
         }
