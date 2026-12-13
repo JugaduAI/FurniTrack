@@ -38,7 +38,7 @@ $menuGroups = [
     <div class="sidebar-logo">
 
         <div class="logo">
-            Furni<span>Track</span>
+            ELEV-IQ FurniTrack
         </div>
 
         <button class="collapse-btn" onclick="toggleSidebar()">
