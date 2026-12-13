@@ -31,7 +31,7 @@ const {performance} = require('node:perf_hooks');
       }
       await visit('owner sign-in to dashboard',()=>view.locator('button[type=submit]').click(),'/owner/dashboard.php');
       for(const [link,file] of [['Products','products'],['Create Bill','billing'],['Business Reports','reports']]) {
-        await visit(link,()=>view.getByRole('link',{name:link,exact:true}).click(),'/owner/'+file+'.php');
+        await visit(link,()=>view.getByRole('navigation').getByRole('link',{name:link,exact:true}).click(),'/owner/'+file+'.php');
       }
     } finally {await ctx.close();}
   }

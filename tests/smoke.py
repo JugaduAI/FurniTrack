@@ -145,6 +145,8 @@ assert 'No invoices' in owner.visit('/owner/reports.php?from=1999-01-01&to=1999-
 last_id=int(scalar("SELECT max(id) FROM furnitrack.bills"))
 change("UPDATE furnitrack.settings SET setting_value='5' WHERE setting_key='gst_rate'")
 edit='/owner/bill_edit.php?id='+str(last_id)
+owner.submit(edit, bill_id=last_id,customer_id=cid,bill_date='2026-12-13T10:00',discount='0.00',**{'product_id[]':pid,'quantity[]':1,'selling_price[]':'100.00'})
+assert owner.path == '/owner/bill_details.php' and Decimal(scalar(f'SELECT settlement_amount FROM furnitrack.bills WHERE id={last_id}')) == 118
 owner.submit(edit, bill_id=last_id,customer_id=cid,bill_date='2026-12-13T10:00',discount='10.00',**{'product_id[]':pid,'quantity[]':1,'selling_price[]':'100.00'})
 assert owner.path == '/owner/bill_details.php',owner.path
 amounts=scalar(f'SELECT taxable_amount,gst_rate,gst_amount,settlement_amount,balance FROM furnitrack.bills WHERE id={last_id}').split('|')
