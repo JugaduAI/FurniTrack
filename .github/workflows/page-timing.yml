@@ -2,6 +2,8 @@ name: Public sign-in timing
 on:
   push:
     branches: [qa/public-signin-timing]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
