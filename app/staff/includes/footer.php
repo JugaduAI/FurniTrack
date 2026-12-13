@@ -1,7 +1,7 @@
 <footer class="footer">
 
     <div class="footer-left">
-        © <?= date("Y") ?> FurniTrack. All rights reserved.
+        © 2026 ELEV-IQ Intelligence. All rights reserved.
     </div>
 
     <div class="footer-right">
