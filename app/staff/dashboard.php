@@ -10,50 +10,20 @@ $pageTitle = "Staff Dashboard";
 
 $staffId = (int)($_SESSION["user_id"] ?? 0);
 
-// TODAY'S SALES
-
 $stmt = $conn->prepare("
-    SELECT COALESCE(SUM(settlement_amount), 0)
-    FROM bills
-    WHERE DATE(bill_date) = CURRENT_DATE
-    AND created_by = ?
+    SELECT COALESCE(SUM(settlement_amount) FILTER (WHERE bill_date >= CURRENT_DATE
+        AND bill_date < CURRENT_DATE + INTERVAL '1 day'), 0) AS today_sales,
+        COUNT(*) FILTER (WHERE bill_date >= CURRENT_DATE AND bill_date < CURRENT_DATE + INTERVAL '1 day') AS today_bills,
+        COALESCE(SUM(balance) FILTER (WHERE balance > 0), 0) AS pending,
+        (SELECT COUNT(*) FROM customers) AS customers
+    FROM bills WHERE created_by = ?
 ");
-
 $stmt->execute([$staffId]);
-
-$todaySales = (float)$stmt->fetchColumn();
-
-// TODAY'S BILLS
-
-$stmt = $conn->prepare("
-    SELECT COUNT(*)
-    FROM bills
-    WHERE DATE(bill_date) = CURRENT_DATE
-    AND created_by = ?
-");
-
-$stmt->execute([$staffId]);
-
-$todayBills = (int)$stmt->fetchColumn();
-
-// PENDING PAYMENTS
-
-$stmt = $conn->prepare("
-    SELECT COALESCE(SUM(balance), 0)
-    FROM bills
-    WHERE balance > 0
-    AND created_by = ?
-");
-
-$stmt->execute([$staffId]);
-
-$pendingPayments = (float)$stmt->fetchColumn();
-
-// TOTAL CUSTOMERS
-
-$totalCustomers = (int)$conn->query("
-    SELECT COUNT(*) FROM customers
-")->fetchColumn();
+$summary = $stmt->fetch(PDO::FETCH_ASSOC);
+$todaySales = (float)$summary['today_sales'];
+$todayBills = (int)$summary['today_bills'];
+$pendingPayments = (float)$summary['pending'];
+$totalCustomers = (int)$summary['customers'];
 
 // RECENT BILLS
 
@@ -98,7 +68,7 @@ function formatMoney($amount) {
 
     <title>FurniTrack | Staff Dashboard</title>
 
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 
     <style>
 

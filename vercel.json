@@ -2,10 +2,52 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "functions": {
-    "api/index.php": { "runtime": "vercel-php@0.9.0" }
+    "api/index.php": {
+      "runtime": "vercel-php@0.9.0"
+    }
   },
-  "regions": ["bom1"],
+  "regions": [
+    "bom1"
+  ],
   "routes": [
-    { "src": "/(.*)", "dest": "/api/index.php" }
+    {
+      "src": "^/$",
+      "has": [
+        {
+          "type": "header",
+          "key": "sec-fetch-dest",
+          "value": "document"
+        }
+      ],
+      "methods": [
+        "GET"
+      ],
+      "dest": "/showroom.html",
+      "headers": {
+        "Cache-Control": "public, max-age=0, s-maxage=86400",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Content-Security-Policy": "frame-ancestors 'self'",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Referrer-Policy": "same-origin"
+      }
+    },
+    {
+      "src": "/staff/includes/layout\\.css",
+      "dest": "/assets/staff-layout-458ebea37c55.css",
+      "headers": {
+        "Cache-Control": "public, max-age=3600, s-maxage=86400"
+      }
+    },
+    {
+      "src": "/owner/includes/layout\\.css",
+      "dest": "/assets/owner-layout-90464bfbcbe4.css",
+      "headers": {
+        "Cache-Control": "public, max-age=3600, s-maxage=86400"
+      }
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.php"
+    }
   ]
 }

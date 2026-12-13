@@ -25,6 +25,17 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once "config/database.php";
 require_once "includes/audit.php";
 
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if (!empty($_SESSION['super_admin_id'])) {
+        header('Location: /superadmin/dashboard.php');
+        exit;
+    }
+    if (!empty($_SESSION['user_id']) && in_array($_SESSION['role'] ?? '', ['owner', 'staff'], true)) {
+        header('Location: /' . $_SESSION['role'] . '/dashboard.php');
+        exit;
+    }
+}
+
 $error = "";
 
 $maxAttempts = 5;
@@ -357,10 +368,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <title>FurniTrack | Sign In</title>
 
+<link rel="preconnect" href="https://images.unsplash.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet"></noscript>
 
 <style>
 
@@ -421,7 +433,7 @@ body {
             rgba(8,10,10,0.35),
             rgba(8,10,10,0.95)
         ),
-        url('https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?q=85&w=1200')
+        url('https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&q=70&w=1000')
         center/cover no-repeat;
 }
 
@@ -802,6 +814,7 @@ body {
             </button>
 
         </form>
+        <a href="/superadmin_login.php" style="display:block;text-align:center;color:inherit;margin-top:1rem">Super admin sign in</a>
 
         <div class="security-note">
             Secure access for authorized showroom users.

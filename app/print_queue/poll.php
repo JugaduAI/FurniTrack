@@ -88,6 +88,7 @@ try {
             b.bill_date,
             b.original_total,
             b.discount,
+            b.gst_enabled, b.gst_rate, b.taxable_amount, b.gst_amount, b.gstin_snapshot,
             b.settlement_amount,
             b.total_received,
             b.balance,
@@ -135,7 +136,7 @@ try {
 
     $settingsStmt = $conn->query("
         SELECT setting_key, setting_value
-        FROM settings
+        FROM settings WHERE setting_key IN ('showroom_name', 'phone', 'address', 'bill_footer')
     ");
 
     foreach ($settingsStmt->fetchAll(PDO::FETCH_ASSOC) as $setting) {

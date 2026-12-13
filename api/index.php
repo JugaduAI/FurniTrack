@@ -4,7 +4,8 @@ ini_set('display_errors', '0');
 ini_set('zend.exception_ignore_args', '1');
 ob_start();
 header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: DENY');
+header('X-Frame-Options: SAMEORIGIN');
+header("Content-Security-Policy: frame-ancestors 'self'");
 header('Referrer-Policy: same-origin');
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex, nofollow');
@@ -16,9 +17,11 @@ set_exception_handler(static function (Throwable $e) {
 });
 $root = dirname(__DIR__) . '/app';
 $path = explode('?', $_SERVER['REQUEST_URI'] ?? '/', 2)[0];
+$isWindow = ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') === 'document' && $_SERVER['REQUEST_METHOD'] === 'GET';
 if ($path === '/') $path = '/index.php';
 if (in_array($path, ['/owner/includes/layout.css', '/staff/includes/layout.css'], true)) {
     header('Content-Type: text/css; charset=utf-8');
+    header('Cache-Control: public, max-age=3600, s-maxage=86400');
     readfile($root . $path);
     exit;
 }
@@ -26,6 +29,10 @@ if (!preg_match('~^/(?:index|login|logout|superadmin_login|(?:owner|staff|supera
     || !is_file($root . $path)) {
     http_response_code(404);
     exit('Page not found.');
+}
+if ($isWindow && !str_starts_with($path, '/print_queue/')) {
+    readfile(dirname(__DIR__) . '/public/showroom.html');
+    exit;
 }
 require_once $root . '/config/database.php';
 if (!in_array($path, ['/print_queue/poll.php','/print_queue/complete.php'], true)) {

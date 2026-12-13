@@ -20,21 +20,8 @@ function e($value) {
 
 $error = "";
 
-/* LOAD SETTINGS */
-$settingsStmt = $conn->query("SELECT setting_key, setting_value FROM settings");
-$settings = [];
-
-foreach ($settingsStmt->fetchAll(PDO::FETCH_ASSOC) as $setting) {
-    $settings[$setting["setting_key"]] = $setting["setting_value"];
-}
-
-$gstEnabled = ($settings["gst_enabled"] ?? "0") === "1";
-$gstRate = (float)($settings["gst_rate"] ?? 0);
-$gstin = trim($settings["gstin"] ?? "");
-
-if ($gstEnabled && ($gstRate <= 0 || $gstRate > 100)) {
-    $gstEnabled = false;
-}
+require_once __DIR__ . '/../includes/bill_tax.php';
+[$gstEnabled, $gstRate, $gstin] = billTaxSettings($conn);
 
 /* QUICK ADD CUSTOMER */
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "add_customer") {
@@ -217,16 +204,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && empty($_POST["action"])) {
                 throw new Exception("Discount cannot exceed the bill amount.");
             }
 
-            /* GST IS CALCULATED AFTER DISCOUNT */
-            $taxableAmount = round($originalTotal - $discount, 2);
-
-            $gstAmount = 0;
-
-            if ($gstEnabled) {
-                $gstAmount = round(($taxableAmount * $gstRate) / 100, 2);
-            }
-
-            $settlementAmount = round($taxableAmount + $gstAmount, 2);
+            [$taxableAmount, $gstAmount, $settlementAmount] = billTaxTotals($originalTotal, $discount, $gstEnabled, $gstRate);
 
             if ($received > $settlementAmount) {
                 throw new Exception("Received amount cannot exceed the final bill amount including GST.");

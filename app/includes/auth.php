@@ -40,6 +40,9 @@ function isUserAccountActive()
         return false;
     }
 
+    static $checked = [];
+    $key = $userId . ':' . $_SESSION['role'];
+    if (array_key_exists($key, $checked)) return $checked[$key];
     try {
         $stmt = $conn->prepare("
             SELECT role, is_active
@@ -51,7 +54,7 @@ function isUserAccountActive()
         $stmt->execute([$userId]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return (
+        return $checked[$key] = (
             $user &&
             $user["role"] === $_SESSION["role"] &&
             (int)$user["is_active"] === 1

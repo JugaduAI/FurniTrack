@@ -2,6 +2,8 @@
 // Match the PHP session lifetime configured for this deployment.
 final class DatabaseSessions implements SessionHandlerInterface, SessionUpdateTimestampHandlerInterface
 {
+    private ?string $checkedId = null;
+    private string|false $checkedPayload = false;
     public function __construct(private PDO $db) {}
     public function open(string $path, string $name): bool { return true; }
     public function close(): bool { return true; }
@@ -15,13 +17,19 @@ final class DatabaseSessions implements SessionHandlerInterface, SessionUpdateTi
 
     public function read(string $id): string|false
     {
+        if ($this->checkedId === $id) {
+            $this->checkedId = null;
+            return base64_decode($this->checkedPayload, true);
+        }
         $payload = $this->run('SELECT payload FROM web_sessions WHERE id=? AND expires_at > now()', $id)->fetchColumn();
         return $payload === false ? '' : base64_decode($payload, true);
     }
 
     public function validateId(string $id): bool
     {
-        return (bool)$this->run('SELECT 1 FROM web_sessions WHERE id=? AND expires_at > now()', $id)->fetchColumn();
+        $this->checkedPayload = $this->run('SELECT payload FROM web_sessions WHERE id=? AND expires_at > now()', $id)->fetchColumn();
+        $this->checkedId = $this->checkedPayload === false ? null : $id;
+        return $this->checkedId !== null;
     }
 
     public function write(string $id, string $data): bool
