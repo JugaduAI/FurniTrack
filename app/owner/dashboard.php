@@ -4,48 +4,33 @@ require_once "../includes/auth.php";
 
 requireRole("owner");
 
-$todaySales = $conn->query("
-    SELECT COALESCE(SUM(settlement_amount), 0)
-    FROM bills
-    WHERE DATE(bill_date) = CURRENT_DATE
-")->fetchColumn();
-
-$totalProducts = $conn->query("
-    SELECT COUNT(*) FROM products
-")->fetchColumn();
-
-$stockValue = $conn->query("
-    SELECT COALESCE(SUM(quantity * purchase_price), 0)
-    FROM products
-")->fetchColumn();
-
-$lowStock = $conn->query("
-    SELECT COUNT(*) FROM products
-    WHERE quantity <= low_stock_limit
-")->fetchColumn();
-
-$pendingBalance = $conn->query("
-    SELECT COALESCE(SUM(balance), 0)
-    FROM bills
-    WHERE balance > 0
-")->fetchColumn();
-
-$grossProfit = $conn->query("
-    SELECT COALESCE(SUM(
-        (
-            (bi.selling_price * bi.quantity *
-            CASE
-                WHEN b.original_total > 0
-                THEN b.settlement_amount / b.original_total
-                ELSE 0
-            END
-            ) - (bi.purchase_price * bi.quantity)
-        )
-    ), 0)
-    FROM bill_items bi
-    JOIN bills b ON b.id = bi.bill_id
-    WHERE DATE(b.bill_date) = CURRENT_DATE
-")->fetchColumn();
+// Each independent aggregate contributes one row to the dashboard summary.
+$summary = $conn->query("
+    SELECT sales.today_sales, sales.pending, stock.products, stock.value, stock.low, profit.gross
+    FROM (
+        SELECT COALESCE(SUM(settlement_amount) FILTER (WHERE bill_date >= CURRENT_DATE
+            AND bill_date < CURRENT_DATE + INTERVAL '1 day'), 0) AS today_sales,
+            COALESCE(SUM(balance) FILTER (WHERE balance > 0), 0) AS pending
+        FROM bills
+    ) sales
+    CROSS JOIN (
+        SELECT COUNT(*) AS products, COALESCE(SUM(quantity * purchase_price), 0) AS value,
+            COUNT(*) FILTER (WHERE quantity <= low_stock_limit) AS low FROM products
+    ) stock
+    CROSS JOIN (
+        SELECT COALESCE(SUM(bi.selling_price * bi.quantity *
+            CASE WHEN b.original_total > 0 THEN b.settlement_amount / b.original_total ELSE 0 END
+            - bi.purchase_price * bi.quantity), 0) AS gross
+        FROM bill_items bi JOIN bills b ON b.id = bi.bill_id
+        WHERE b.bill_date >= CURRENT_DATE AND b.bill_date < CURRENT_DATE + INTERVAL '1 day'
+    ) profit
+")->fetch(PDO::FETCH_ASSOC);
+$todaySales = $summary['today_sales'];
+$totalProducts = $summary['products'];
+$stockValue = $summary['value'];
+$lowStock = $summary['low'];
+$pendingBalance = $summary['pending'];
+$grossProfit = $summary['gross'];
 
 $recentBills = $conn->query("
     SELECT
@@ -73,8 +58,8 @@ $pageTitle = "Owner Dashboard";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FurniTrack | Owner Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"></noscript>
     <link rel="stylesheet" href="includes/layout.css">
 
     <style>

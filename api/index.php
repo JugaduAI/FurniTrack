@@ -31,9 +31,7 @@ if (!preg_match('~^/(?:index|login|logout|superadmin_login|(?:owner|staff|supera
     exit('Page not found.');
 }
 if ($isWindow && !str_starts_with($path, '/print_queue/')) {
-    $initial = $_SERVER['REQUEST_URI'];
-    if ($path === '/index.php') $initial = empty($_COOKIE[session_name()]) ? '/login.php' : '/index.php';
-    require $root . '/includes/site_window.php';
+    readfile(dirname(__DIR__) . '/public/showroom.html');
     exit;
 }
 require_once $root . '/config/database.php';

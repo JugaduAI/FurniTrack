@@ -25,6 +25,17 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once "config/database.php";
 require_once "includes/audit.php";
 
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if (!empty($_SESSION['super_admin_id'])) {
+        header('Location: /superadmin/dashboard.php');
+        exit;
+    }
+    if (!empty($_SESSION['user_id']) && in_array($_SESSION['role'] ?? '', ['owner', 'staff'], true)) {
+        header('Location: /' . $_SESSION['role'] . '/dashboard.php');
+        exit;
+    }
+}
+
 $error = "";
 
 $maxAttempts = 5;
@@ -361,7 +372,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet"></noscript>
 
 <style>
 
