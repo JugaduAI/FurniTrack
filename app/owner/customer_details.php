@@ -63,7 +63,7 @@ $pageTitle = "Customer Profile";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Customer Profile | FurniTrack</title>
+    <title>Customer Profile | <ELEV-IQ FurniTrack/title>
 
     <style>
         * {

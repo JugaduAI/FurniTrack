@@ -37,7 +37,7 @@ if ($valid) {
 }
 ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Business Reports | FurniTrack</title>
+<title>Business Reports | ELEV-IQ FurniTrack</title>
 <style>
 body{margin:0;background:#101116;color:#f4f1eb;font-family:system-ui,sans-serif}.reports{padding:clamp(16px,3vw,36px);max-width:1150px;margin:auto}.reports h1,.reports h2{margin:0 0 16px}.reports form,.report-card,.report-table{background:#1c1d22;border:1px solid #35363c;border-radius:12px;padding:16px}.reports form{display:flex;align-items:end;flex-wrap:wrap;gap:16px}.reports label,.report-card span{display:block;font-size:14px;color:#d4cfc7}.reports input,.reports button{padding:9px;border:1px solid #555;border-radius:6px;font:inherit}.reports input{display:block;margin-top:5px;color:inherit;background:#16171b;color-scheme:dark}.reports button{cursor:pointer;background:#dfbd80;color:#171717}.report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:20px 0}.report-card strong{display:block;font-size:1.4rem;margin-top:8px}.report-table{overflow:auto}.reports table{width:100%;border-collapse:collapse}.reports th,.reports td{text-align:right;padding:10px;border-bottom:1px solid #38383e}.reports th:first-child,.reports td:first-child{text-align:left}
 </style></head><body>

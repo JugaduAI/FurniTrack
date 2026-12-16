@@ -87,7 +87,7 @@ $pageTitle = "Sales & Bill History";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Sales & Bills | FurniTrack</title>
+    <title>Sales & Bills | ELEV-IQ FurniTrack</title>
 
     <style>
         * {

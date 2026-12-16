@@ -189,7 +189,7 @@ $pageTitle = "Stock Adjustment";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Stock Adjustment | FurniTrack</title>
+    <title>Stock Adjustment | ELEV-IQ FurniTrack</title>
 
     <style>
 

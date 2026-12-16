@@ -72,7 +72,7 @@ foreach ($purchases as $purchase) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Purchase History | FurniTrack</title>
+    <title>Purchase History | ELEV-IQ FurniTrack</title>
 
     <style>
         * {

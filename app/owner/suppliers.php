@@ -207,7 +207,7 @@ $totalPurchaseAmount = (float)$conn->query("
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Supplier Management | FurniTrack</title>
+    <title>Supplier Management | ELEV-IQ FurniTrack</title>
 
     <style>
         * {
